@@ -1,0 +1,6 @@
+@ShokkenApi_HostAddress = http://localhost:5174
+
+GET {{ShokkenApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

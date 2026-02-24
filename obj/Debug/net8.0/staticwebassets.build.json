@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "4d90LYaDLkANOBIWG8PE0/7qAvQU3EvRn0P9rGu2KzE=",
+  "Source": "ShokkenApi",
+  "BasePath": "_content/ShokkenApi",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}
