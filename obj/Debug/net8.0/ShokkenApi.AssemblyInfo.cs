@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ShokkenApi")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0c912d456536d5246efe77e947eef3d0ff06b45d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8e76b180030aa4c16d116e2a7ab663bbb69fc34a")]
 [assembly: System.Reflection.AssemblyProductAttribute("ShokkenApi")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ShokkenApi")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
