@@ -1,58 +1,72 @@
-using Microsoft.EntityFrameworkCore;
-using ShokkenApi.Data;
+// Importamos el controlador oficial de MongoDB para poder ejecutar comandos NoSQL desde C#
+using MongoDB.Driver;
+// Importamos nuestros modelos para saber qué estructura de datos estamos manejando (Product)
 using ShokkenApi.Models;
 
 namespace ShokkenApi.Services
 {
+    // La clase implementa nuestra interfaz actualizada, garantizando que cumplimos con el contrato
     public class ProductService : IProductService
     {
-        private readonly ShokkenDbContext _context;
+        // Declaramos una variable de solo lectura que representará nuestra colección "Products" en MongoDB
+        private readonly IMongoCollection<Product> _products;
 
-        // Inyección de dependencias (Recibimos la base de datos)
-        public ProductService(ShokkenDbContext context)
+        // El constructor recibe el cliente de Mongo (IMongoClient) que inyectamos previamente en el Program.cs
+        public ProductService(IMongoClient mongoClient)
         {
-            _context = context;
+            // Nos conectamos a la base de datos específica (si no existe, MongoDB la creará sola)
+            var database = mongoClient.GetDatabase("ShokkenDb");
+            // Vinculamos nuestra variable a la colección "Products" (el equivalente NoSQL a una tabla)
+            _products = database.GetCollection<Product>("Products");
         }
 
+        // Método asíncrono para obtener TODO el menú
         public async Task<IEnumerable<Product>> GetAllAsync()
         {
-            return await _context.Products.ToListAsync();
+            // Usamos Find(_ => true) que significa "encuentra todos los documentos sin ningún filtro"
+            // y lo convertimos a una lista asíncrona.
+            return await _products.Find(_ => true).ToListAsync();
         }
 
-        public async Task<Product?> GetByIdAsync(int id)
+        // Método asíncrono para buscar un solo ramen por su ObjectId (ahora en formato string)
+        public async Task<Product?> GetByIdAsync(string id)
         {
-            return await _context.Products.FindAsync(id);
+            // Filtramos la colección buscando el documento cuyo Id coincida exactamente con el string recibido
+            return await _products.Find(p => p.Id == id).FirstOrDefaultAsync();
         }
 
+        // Método asíncrono para insertar un nuevo plato en el menú
         public async Task<Product> CreateAsync(Product product)
         {
-            _context.Products.Add(product);
-            await _context.SaveChangesAsync();
+            // InsertOneAsync toma el objeto C# y lo transforma automáticamente en un documento BSON en la base de datos
+            await _products.InsertOneAsync(product);
+            // Retornamos el producto (MongoDB ya le habrá asignado un ObjectId único en este punto)
             return product;
         }
 
-        public async Task<Product?> UpdateAsync(int id, Product product)
+        // Método asíncrono para modificar un plato existente
+        public async Task<Product?> UpdateAsync(string id, Product product)
         {
-            var existingProduct = await _context.Products.FindAsync(id);
-            if (existingProduct == null) return null;
-
-            // Actualizamos los datos
-            existingProduct.Name = product.Name;
-            existingProduct.Price = product.Price;
-            existingProduct.IsAvailable = product.IsAvailable;
-
-            await _context.SaveChangesAsync();
-            return existingProduct;
+            // Por seguridad, aseguramos que el ID del objeto coincida con el ID de la ruta
+            product.Id = id;
+            
+            // ReplaceOneAsync busca el documento por ID y lo reemplaza por completo con los nuevos datos
+            var result = await _products.ReplaceOneAsync(p => p.Id == id, product);
+            
+            // Si no se modificó nada (porque el ID no existía), retornamos nulo
+            if (result.ModifiedCount == 0) return null;
+            
+            return product;
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        // Método asíncrono para sacar un plato del menú
+        public async Task<bool> DeleteAsync(string id)
         {
-            var product = await _context.Products.FindAsync(id);
-            if (product == null) return false;
-
-            _context.Products.Remove(product);
-            await _context.SaveChangesAsync();
-            return true;
+            // DeleteOneAsync busca el documento por su ID y lo elimina físicamente de la colección
+            var result = await _products.DeleteOneAsync(p => p.Id == id);
+            
+            // Retorna true si se eliminó exitosamente al menos un documento, de lo contrario false
+            return result.DeletedCount > 0;
         }
     }
 }

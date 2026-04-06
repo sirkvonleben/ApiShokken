@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using ShokkenApi.Models;
 using ShokkenApi.Services;
+using MongoDB.Bson; 
 
 namespace ShokkenApi.Controllers
 {
@@ -10,59 +11,85 @@ namespace ShokkenApi.Controllers
     {
         private readonly IProductService _productService;
 
-        // Inyectamos nuestro servicio
         public ProductsController(IProductService productService)
         {
             _productService = productService;
         }
 
-        // GET: api/products
+        // GET: api/Products -> Obtiene todo el catálogo
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Product>>> GetAll()
         {
             var products = await _productService.GetAllAsync();
-            return Ok(products); // Devuelve 200 OK
+            return Ok(products);
         }
 
-        // GET: api/products/{id}
+        // GET: api/Products/{id} -> Busca un producto por su ID de Mongo
         [HttpGet("{id}")]
-        public async Task<ActionResult<Product>> GetById(int id)
+        public async Task<ActionResult<Product>> GetById(string id)
         {
             var product = await _productService.GetByIdAsync(id);
-            if (product == null) return NotFound(); // Devuelve 404 si no existe
-
+            if (product == null) return NotFound(new { message = "Producto no encontrado" });
             return Ok(product);
         }
 
-        // POST: api/products
+        // POST: api/Products -> Crea un nuevo producto (Kiosko/Admin)
         [HttpPost]
         public async Task<ActionResult<Product>> Create([FromBody] Product product)
         {
-            // El [ApiController] ya validó el modelo gracias a las anotaciones
-            var createdProduct = await _productService.CreateAsync(product);
+            if (product.Stock < 0) product.Stock = 0;
             
-            // Devuelve 201 Created y la ruta para consultar el nuevo producto
+            var createdProduct = await _productService.CreateAsync(product);
             return CreatedAtAction(nameof(GetById), new { id = createdProduct.Id }, createdProduct);
         }
 
-        // PUT: api/products/{id}
+        // 🌟 PUT: api/Products/{id} -> ACTUALIZACIÓN INTELIGENTE MEJORADA 🌟
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] Product product)
+        public async Task<IActionResult> Update(string id, [FromBody] Product incoming)
         {
-            var updatedProduct = await _productService.UpdateAsync(id, product);
-            if (updatedProduct == null) return NotFound();
+            var existing = await _productService.GetByIdAsync(id);
+            if (existing == null) return NotFound();
 
-            return NoContent(); // Devuelve 204 No Content (Éxito al actualizar)
+            // Mantenemos lo que ya funcionaba
+            existing.Name = !string.IsNullOrEmpty(incoming.Name) ? incoming.Name : existing.Name;
+            existing.Category = !string.IsNullOrEmpty(incoming.Category) ? incoming.Category : existing.Category;
+            existing.Price = incoming.Price > 0 ? incoming.Price : existing.Price;
+            
+            existing.IsAvailable = incoming.IsAvailable;
+            existing.Stock = incoming.Stock;
+            
+            // 🌟 NUEVAS ACTUALIZACIONES: Promoción, Puntos, Ingredientes y Salsas
+            existing.IsPromotion = incoming.IsPromotion;
+            existing.Points = incoming.Points;
+            
+            // Si el front envía una lista de ingredientes, la actualizamos
+            if (incoming.Ingredients != null) {
+                existing.Ingredients = incoming.Ingredients;
+            }
+
+            existing.HasSauces = incoming.HasSauces;
+            
+            // Si el front envía una lista de salsas, la actualizamos
+            if (incoming.Sauces != null) {
+                existing.Sauces = incoming.Sauces;
+            }
+
+            try {
+                await _productService.UpdateAsync(id, existing);
+                return Ok(existing);
+            } catch (Exception ex) {
+                return StatusCode(500, new { message = "Error en Mongo", detailed = ex.Message });
+            }
         }
 
-        // DELETE: api/products/{id}
+        // DELETE: api/Products/{id} -> Elimina el producto de la carta
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(string id)
         {
             var success = await _productService.DeleteAsync(id);
-            if (!success) return NotFound();
+            if (!success) return NotFound(new { message = "No se pudo eliminar: Producto no encontrado" });
 
-            return NoContent(); // Devuelve 204 No Content (Éxito al eliminar)
+            return Ok(new { message = "Producto eliminado correctamente" });
         }
     }
 }
